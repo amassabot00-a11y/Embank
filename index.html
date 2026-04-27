@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Embank</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
+
+body{
+background:linear-gradient(145deg,#000,#064e3b);
+display:flex;
+justify-content:center;
+align-items:center;
+min-height:100vh;
+}
+
+.app{
+width:100%;
+max-width:600px;
+background:#fff;
+border-radius:20px;
+overflow:hidden;
+}
+
+.header{
+background:#000;
+color:#fff;
+padding:20px;
+}
+
+.logo{font-size:1.6rem;color:#22c55e;font-weight:bold}
+.saldo{font-size:2rem;margin-top:10px;color:#22c55e;font-weight:bold}
+
+.nav{display:flex;gap:10px;padding:10px;background:#111}
+.nav button{
+flex:1;
+padding:10px;
+border:none;
+background:#064e3b;
+color:#fff;
+border-radius:20px;
+cursor:pointer;
+}
+
+.content{padding:15px}
+
+.card{
+background:#fff;
+border-radius:15px;
+padding:15px;
+margin-bottom:15px;
+border:1px solid #eee;
+}
+
+.small{font-size:0.8rem;opacity:0.6}
+.big{font-size:1.4rem;font-weight:bold}
+
+.atrasado{background:#b91c1c;color:#fff;padding:3px 10px;border-radius:20px}
+.ok{background:#16a34a;color:#fff;padding:3px 10px;border-radius:20px}
+
+input,select{
+width:100%;
+padding:10px;
+margin:5px 0;
+border-radius:10px;
+border:1px solid #ccc;
+}
+
+.voltar{
+background:#000;
+color:#fff;
+padding:8px;
+border:none;
+border-radius:10px;
+margin-bottom:10px;
+}
+
+.btn{
+margin-top:5px;
+padding:8px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+}
+
+.btn-danger{background:#b91c1c;color:#fff}
+.btn-edit{background:#f59e0b;color:#fff}
+
+.alerta{
+padding:10px;
+border-radius:10px;
+margin-bottom:10px;
+font-size:0.9rem;
+}
+
+.verde{background:#dcfce7;color:#166534}
+.vermelho{background:#fee2e2;color:#991b1b}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+<div class="logo">🏦 Embank</div>
+<div class="saldo" id="saldo">R$ 0,00</div>
+</div>
+
+<div class="nav">
+<button onclick="novo()">+ Empréstimo</button>
+<button onclick="listar()">Cliente</button>
+</div>
+
+<div class="content" id="content"></div>
+
+<script>
+let state={clients:[],loans:[]}
+
+function save(){
+localStorage.setItem("embank",JSON.stringify(state))
+}
+
+function load(){
+let db=localStorage.getItem("embank")
+if(db) state=JSON.parse(db)
+}
+
+function home(){
+document.getElementById("content").innerHTML=`
+<p style="text-align:center;margin-top:20px">Bem-vindo ao Embank 💰</p>
+`
+}
+
+function novo(){
+if(state.clients.length===0){
+alert("Cadastre um cliente primeiro");
+return;
+}
+
+document.getElementById("content").innerHTML=`
+<button class="voltar" onclick="home()">⬅ Voltar</button>
+<h3>Novo Empréstimo</h3>
+
+<select id="nomeCliente"></select>
+<input id="valor" type="number" placeholder="Valor">
+
+<select id="tipo">
+<option value="15d">Quinzenal (20%)</option>
+<option value="30d">Mensal (25%)</option>
+<option value="parcelado">Parcelado (20% por parcela)</option>
+</select>
+
+<input id="parcelas" type="number" placeholder="Quantidade de parcelas">
+<input id="venc" type="date">
+<input id="multaDia" type="number" placeholder="Taxa de juros diário em atraso %" value="2">
+
+<button onclick="salvarEmprestimo()">Salvar</button>
+<div id="listaEmprestimos" style="margin-top:15px"></div>
+`;
+carregarClientesSelect();
+mostrarEmprestimos();
+}
+
+function salvarEmprestimo(){
+let item={
+id:Date.now(),
+nome:document.getElementById("nomeCliente").value,
+valor:parseFloat(document.getElementById("valor").value),
+tipo:document.getElementById("tipo").value,
+parcelas:parseInt(document.getElementById("parcelas").value)||1,
+venc:document.getElementById("venc").value,
+multaDia:parseFloat(document.getElementById("multaDia").value)||0
+};
+
+if(!item.nome || !item.valor || !item.venc){
+alert("Preencha nome, valor e data");
+return;
+}
+
+state.loans.push(item);
+save();
+novo();
+}
+
+function calcular(item){
+let total=item.valor;
+if(item.tipo==="15d") total=item.valor*1.20;
+if(item.tipo==="30d") total=item.valor*1.25;
+if(item.tipo==="parcelado") total=item.valor*Math.pow(1.20,item.parcelas);
+return total;
+}
+
+function mostrarEmprestimos(){
+let area=document.getElementById("listaEmprestimos");
+if(!area) return;
+
+let html="";
+state.loans.forEach(l=>{
+html+=`<div class="card">
+<b>${l.nome}</b><br>
+Valor: R$ ${Number(l.valor).toFixed(2)}<br>
+Total: R$ ${calcular(l).toFixed(2)}<br>
+<button class="btn btn-edit" onclick="editarEmprestimo(${l.id})">Editar</button>
+<button class="btn btn-danger" onclick="apagarEmprestimo(${l.id})">Apagar</button>
+</div>`;
+});
+
+area.innerHTML=html || "<p>Nenhum empréstimo cadastrado</p>";
+}
+
+function apagarEmprestimo(id){
+state.loans=state.loans.filter(l=>l.id!==id);
+save();
+novo();
+}
+
+function editarEmprestimo(id){
+let l=state.loans.find(x=>x.id===id);
+if(!l) return;
+document.getElementById("nomeCliente").value=l.nome;
+document.getElementById("valor").value=l.valor;
+document.getElementById("tipo").value=l.tipo;
+document.getElementById("parcelas").value=l.parcelas;
+document.getElementById("venc").value=l.venc;
+document.getElementById("multaDia").value=l.multaDia;
+state.loans=state.loans.filter(x=>x.id!==id);
+save();
+}
+
+
+
+function listar(){
+document.getElementById("content").innerHTML=`
+<button class="voltar" onclick="home()">⬅ Voltar</button>
+<h3>Cliente</h3>
+
+<input id="novoClienteNome" placeholder="Nome do cliente">
+<button onclick="salvarNovoCliente()">Salvar Nome</button>
+
+<div id="listaEmprestimosTela" style="margin-top:15px"></div>
+`;
+renderListaEmprestimos();
+}
+
+function renderListaEmprestimos(nomeFiltro=""){
+let area=document.getElementById("listaEmprestimosTela");
+if(!area) return;
+
+let html="";
+
+state.loans
+.filter(l => !nomeFiltro || l.nome.toLowerCase().includes(nomeFiltro.toLowerCase()))
+.forEach(l=>{
+html += `<div class="card">
+<b>Cliente:</b> ${l.nome}<br>
+<b>Valor:</b> R$ ${Number(l.valor).toFixed(2)}<br>
+<b>Total:</b> R$ ${calcular(l).toFixed(2)}
+</div>`;
+});
+
+area.innerHTML = html || "<p>Nenhum empréstimo encontrado</p>";
+}
+
+function carregarClientesSelect(){
+let select=document.getElementById("nomeCliente");
+if(!select) return;
+
+let options='<option value="">Selecione o cliente</option>';
+state.clients.forEach(c=>{
+options += `<option value="${c.nome}">${c.nome}</option>`;
+});
+
+select.innerHTML=options;
+}
+
+function salvarNovoCliente(){
+let nome = document.getElementById("novoClienteNome").value;
+if(!nome){
+alert("Digite o nome do cliente");
+return;
+}
+state.clients.push({id:Date.now(), nome:nome});
+save();
+listar();
+}
+
+function filtrarEmprestimos(){
+let nome = document.getElementById("filtroNome").value;
+renderListaEmprestimos(nome);
+}
+
+window.onload=()=>{
+load();
+home();
+}
+</script>
+</div>
+
+</body>
+</html>
